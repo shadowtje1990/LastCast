@@ -502,7 +502,7 @@ end
 ---------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame", "LastCastFrame", UIParent, "BackdropTemplate")
-frame:SetSize(220, 48)
+frame:SetSize(236, 48)
 frame:SetPoint("CENTER", UIParent, "CENTER", 0, -150)
 Flat(frame, { 0.086, 0.090, 0.110, 0.92 }, T.border)
 frame:SetClampedToScreen(true)
@@ -522,7 +522,7 @@ icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
 
 -- Big streak number on the right, in its own frame so it can "pop".
 local numFrame = CreateFrame("Frame", nil, frame)
-numFrame:SetSize(54, 30)
+numFrame:SetSize(44, 30)
 numFrame:SetPoint("RIGHT", -12, 0)
 local numText = Text(numFrame, 22, T.text, "bold")
 numText:SetPoint("RIGHT")
@@ -530,7 +530,7 @@ numText:SetJustifyH("RIGHT")
 
 -- Copy of the old number that shakes and drops away when a streak breaks.
 local brokenFrame = CreateFrame("Frame", nil, frame)
-brokenFrame:SetSize(54, 30)
+brokenFrame:SetSize(44, 30)
 brokenFrame:SetPoint("RIGHT", -12, 0)
 brokenFrame:Hide()
 local brokenText = Text(brokenFrame, 22, T.bad, "bold")
@@ -556,7 +556,7 @@ flash:SetAlpha(0)
 
 -- Floating text above the frame ("Psalm!", "Hymn broken").
 local floatFrame = CreateFrame("Frame", nil, frame)
-floatFrame:SetSize(220, 24)
+floatFrame:SetSize(236, 24)
 floatFrame:SetPoint("BOTTOM", frame, "TOP", 0, 2)
 floatFrame:Hide()
 local floatText = Text(floatFrame, 14, T.text, "bold", "OUTLINE")
@@ -647,10 +647,10 @@ local function UpdateDisplay()
     numText:SetTextColor(rank.color[1], rank.color[2], rank.color[3])
     local muted = Hex(T.muted)
     if rank.name then
-        rankText:SetText(string.format("|cff%s%s|r  |cff%s·  best %d|r", Hex(rank.color), rank.name, muted, cdb.best))
+        rankText:SetText(string.format("|cff%s%s|r |cff%s· best %d|r", Hex(rank.color), rank.name, muted, cdb.best))
     else
         local nextRank = RANKS[idx + 1]
-        rankText:SetText(string.format("|cff%s%d to %s  ·  best %d|r", muted, nextRank.at - streak, nextRank.name, cdb.best))
+        rankText:SetText(string.format("|cff%s%d to %s · best %d|r", muted, nextRank.at - streak, nextRank.name, cdb.best))
     end
 end
 
@@ -659,7 +659,7 @@ local function SetCastState(state)
         SetBorder(T.good, true)
     elseif state == "bad" then
         SetBorder(T.bad, true)
-        rankText:SetText("|cff" .. Hex(T.bad) .. "Same heal - no Litany mana|r")
+        rankText:SetText("|cff" .. Hex(T.bad) .. "Same heal · no mana|r")
         return
     else
         local _, rank = GetRank(streak)
@@ -1506,7 +1506,7 @@ local function BuildOptions()
     opt:SetSize(WIN_W, 440)
     opt:SetPoint("CENTER")
     opt:SetFrameStrata("FULLSCREEN_DIALOG")
-    Flat(opt, T.bg, T.border)
+    Flat(opt, { T.bg[1], T.bg[2], T.bg[3], 1 }, T.border) -- opaque: no nameplates showing through
     opt:SetClampedToScreen(true)
     opt:SetMovable(true)
     opt:EnableMouse(true)

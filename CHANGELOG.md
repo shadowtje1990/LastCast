@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- The frame is a little wider, so the line under the spell name no longer gets
+  cut off ("4 to Chant · best 5", "Same heal · no mana").
+- The settings window is fully opaque, so nameplates no longer show through it.
+- Added screenshots to the README.
+
 ## 1.0.0
 
 First public release.

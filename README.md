@@ -10,7 +10,19 @@ LastCast shows the heal you just cast, so you always know what *not* to cast
 next. Alternating heals builds a streak, which comes with ranks, sounds, a fight
 summary and achievements.
 
-<!-- Add a screenshot here, e.g. ![LastCast](docs/screenshot.png) -->
+<p>
+  <img src="docs/in-game.png" alt="LastCast in game with an achievement pop-up" width="600">
+</p>
+
+<p>
+  <img src="docs/frame.png" alt="Last heal frame with streak and icon row" width="300">
+  <img src="docs/achievement.png" alt="Achievement pop-up" width="300">
+</p>
+
+<p>
+  <img src="docs/settings.png" alt="Settings window" width="400">
+  <img src="docs/achievements.png" alt="Achievements tab" width="400">
+</p>
 
 ## Features
 
