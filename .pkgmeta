@@ -1,0 +1,12 @@
+# CurseForge automatic packaging.
+# Every pushed tag (e.g. v1.2.0) is packaged into LastCast/ and uploaded.
+# Tags containing "alpha" or "beta" become alpha/beta files, others releases.
+package-as: LastCast
+
+manual-changelog: CHANGELOG.md
+
+# Not needed in the game (dotfiles like .git and .github are skipped already)
+ignore:
+  - docs
+  - dist
+  - build.sh
