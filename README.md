@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="LastCast logo" width="96" align="right">
+
 # LastCast
 
 A small Holy Priest helper for **WoW Forever** that gets the most out of the
@@ -70,6 +72,7 @@ summary and achievements.
 | `/lastcast achievements` | Open the achievements tab |
 | `/lastcast lock / unlock` | Lock or move the frame |
 | `/lastcast status` | Current settings and talent detection |
+| `/lastcast issue` / `github` | Link to report a bug, or to this page |
 | `/lastcast reset` | Reset your current streak |
 | `/lastcast reset all` | Reset progress and achievements, or everything |
 | `/lastcast list / add <spell> / remove <spell>` | Manage tracked heals |
@@ -88,8 +91,10 @@ Not yet. Spells and the talent are matched by their English names.
 
 ## Reporting bugs
 
-Open an [issue](../../issues) and include your class, spec, what you did, and
-the Lua error if there was one (`/console scriptErrors 1` shows errors in game).
+Open an [issue](../../issues). In game, "Report an issue" at the bottom of the
+settings window (or `/lastcast issue`) gives you the link. Include your class,
+spec, LastCast version (shown in the settings window), what you did, and the Lua
+error if there was one (`/console scriptErrors 1` shows errors in game).
 
 ## Credits
 

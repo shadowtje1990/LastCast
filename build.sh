@@ -13,7 +13,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/LastCast" dist
 
 cp LastCast.toc LastCast.lua README.md CHANGELOG.md LICENSE "$STAGE/LastCast/"
-cp -R Libs Fonts "$STAGE/LastCast/"
+cp -R Libs Fonts Media "$STAGE/LastCast/"
 find "$STAGE" -name '.DS_Store' -delete
 
 ZIP="$PWD/dist/LastCast-$VERSION.zip"

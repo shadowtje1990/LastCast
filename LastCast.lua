@@ -5,6 +5,7 @@
 -- other heals in an icon row, and tracks your alternation streak.
 
 local TALENT_NAME = "Litany of Light"
+local LOGO = "Interface\\AddOns\\LastCast\\Media\\Logo"
 
 -- Healing spells that count for Litany. Compared by name, so all ranks of a
 -- spell count as the same spell. Add more with: /lastcast add <Spell Name>
@@ -497,6 +498,151 @@ local function Input(parent, w, h, placeholder)
     e:SetScript("OnEscapePressed", e.ClearFocus)
     return e
 end
+
+-- Flat tooltip in the same style (replaces GameTooltip for LastCast frames).
+-- Same calls as GameTooltip: Tip:SetOwner(owner, anchor), Tip:AddLine(text,
+-- color or r, g, b, wrap), Tip:Show(), Tip:Hide(). The first line is the title.
+local Tip = CreateFrame("Frame", "LastCastTooltip", UIParent, "BackdropTemplate")
+do
+    local TIP_PAD, TIP_MAX_W = 10, 240
+    local frameShow = Tip.Show
+    Tip:SetFrameStrata("TOOLTIP")
+    Tip:SetClampedToScreen(true)
+    Flat(Tip, { 0.105, 0.112, 0.135, 0.98 }, T.border)
+    Tip:Hide()
+    Tip.lines, Tip.n = {}, 0
+
+    function Tip:SetOwner(owner, anchor)
+        self.owner, self.anchor, self.n = owner, anchor or "ANCHOR_TOP", 0
+        for _, fs in ipairs(self.lines) do fs:Hide() end
+    end
+
+    function Tip:AddLine(text, r, g, b, wrap)
+        self.n = self.n + 1
+        local fs = self.lines[self.n]
+        if not fs then
+            fs = Text(self, 11, T.text)
+            fs:SetJustifyH("LEFT")
+            self.lines[self.n] = fs
+        end
+        local first = self.n == 1
+        fs:SetFont(FONTS[first and "bold" or "regular"], first and 12 or 11, "")
+        if type(r) == "table" then
+            fs:SetTextColor(C(r))
+        elseif r then
+            fs:SetTextColor(r, g, b)
+        else
+            fs:SetTextColor(C(T.text))
+        end
+        fs:SetWordWrap(wrap and true or false)
+        fs:SetWidth(0)
+        fs:SetText(text)
+        fs:Show()
+    end
+
+    function Tip:Show()
+        if self.n == 0 or not self.owner then return end
+        local w = 0
+        for i = 1, self.n do
+            local fs = self.lines[i]
+            local sw = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+            w = math.max(w, math.min(sw, TIP_MAX_W))
+        end
+        w = math.ceil(w)
+        local y = -TIP_PAD
+        for i = 1, self.n do
+            local fs = self.lines[i]
+            fs:ClearAllPoints()
+            fs:SetWidth(w)
+            fs:SetPoint("TOPLEFT", TIP_PAD, y)
+            y = y - fs:GetStringHeight() - (i == 1 and 5 or 3)
+        end
+        self:SetSize(w + TIP_PAD * 2, -y - 3 + TIP_PAD)
+
+        local o = self.owner
+        self:ClearAllPoints()
+        if self.anchor == "ANCHOR_RIGHT" then
+            self:SetPoint("TOPLEFT", o, "TOPRIGHT", 6, 0)
+        elseif self.anchor == "ANCHOR_SMART" then -- away from the screen edge (minimap button)
+            local x = o:GetCenter() or 0
+            if x > UIParent:GetWidth() / 2 then
+                self:SetPoint("TOPRIGHT", o, "BOTTOMLEFT", -2, -2)
+            else
+                self:SetPoint("TOPLEFT", o, "BOTTOMRIGHT", 2, -2)
+            end
+        else
+            self:SetPoint("BOTTOM", o, "TOP", 0, 6)
+        end
+        frameShow(self)
+    end
+
+    -- Never leave a tooltip behind when its owner disappears.
+    Tip:SetScript("OnUpdate", function(self)
+        if not (self.owner and self.owner:IsVisible()) then self:Hide() end
+    end)
+end
+
+-- Small flat dialog with a link to copy (addons can't open a browser).
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local VERSION = (GetMeta and GetMeta("LastCast", "Version")) or ""
+local REPO_URL = "https://github.com/shadowtje1990/LastCast"
+local ISSUES_URL = REPO_URL .. "/issues"
+local linkBox
+
+local function ShowLink(heading, url)
+    if not linkBox then
+        local f = CreateFrame("Frame", "LastCastLink", UIParent, "BackdropTemplate")
+        f:SetSize(380, 132)
+        f:SetPoint("CENTER", 0, 140)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetFrameLevel(200)
+        f:SetToplevel(true)
+        Flat(f, { T.bg[1], T.bg[2], T.bg[3], 1 }, T.border)
+        f:EnableMouse(true)
+        tinsert(UISpecialFrames, "LastCastLink")
+
+        f.title = Text(f, 13, T.text, "bold")
+        f.title:SetPoint("TOPLEFT", 16, -14)
+        f.hint = Text(f, 11, T.muted)
+        f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+        f.hint:SetText("Press Ctrl+C to copy, then paste it in your browser.")
+
+        f.edit = Input(f, 348, 24)
+        f.edit:SetPoint("TOPLEFT", f.hint, "BOTTOMLEFT", 0, -10)
+        -- read-only: typing puts the link back
+        f.edit:SetScript("OnTextChanged", function(self, user)
+            if user and self:GetText() ~= f.url then
+                self:SetText(f.url)
+                self:HighlightText()
+            end
+        end)
+        f.edit:SetScript("OnEditFocusGained", function(self)
+            self:SetBackdropBorderColor(C(T.accent))
+            self:HighlightText()
+        end)
+        f.edit:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+        f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
+        f.edit:SetScript("OnEnterPressed", function() f:Hide() end)
+        f.edit:SetScript("OnKeyDown", function(_, key)
+            if key == "C" and IsControlKeyDown() then
+                C_Timer.After(0.1, function()
+                    f:Hide()
+                    Print("link copied.")
+                end)
+            end
+        end)
+
+        local close = FlatButton(f, "Close", 72, 24, function() f:Hide() end)
+        close:SetPoint("BOTTOMRIGHT", -16, 14)
+        linkBox = f
+    end
+    linkBox.url = url
+    linkBox.title:SetText(heading)
+    linkBox.edit:SetText(url)
+    linkBox:Show()
+    linkBox.edit:SetFocus()
+    linkBox.edit:HighlightText()
+end
 ---------------------------------------------------------------------------
 -- Main frame
 ---------------------------------------------------------------------------
@@ -725,13 +871,13 @@ do
 end
 
 summary:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Fight summary")
-    GameTooltip:AddLine("Left-click: dismiss", 0.7, 0.7, 0.7)
-    GameTooltip:AddLine("Right-click: stop showing fight summaries", 0.7, 0.7, 0.7)
-    GameTooltip:Show()
+    Tip:SetOwner(self, "ANCHOR_TOP")
+    Tip:AddLine("Fight summary")
+    Tip:AddLine("Left-click: dismiss", T.muted)
+    Tip:AddLine("Right-click: stop showing fight summaries", T.muted)
+    Tip:Show()
 end)
-summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
+summary:SetScript("OnLeave", function() Tip:Hide() end)
 
 local function ShowSummary(f, newBest)
     local transitions = f.verses + f.repeats
@@ -859,13 +1005,13 @@ local function GetIconButton(i)
     end)
     b:SetScript("OnReceiveDrag", HandleCursorDrop)
     b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(self.spellName)
-        GameTooltip:AddLine("Right-click for settings", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Shift + right-click to remove", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        Tip:SetOwner(self, "ANCHOR_TOP")
+        Tip:AddLine(self.spellName)
+        Tip:AddLine("Right-click for settings", T.muted)
+        Tip:AddLine("Shift + right-click to remove", T.muted)
+        Tip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function() Tip:Hide() end)
 
     iconButtons[i] = b
     return b
@@ -907,13 +1053,13 @@ frame:SetScript("OnMouseUp", function(_, button)
     end
 end)
 frame:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("LastCast")
-    GameTooltip:AddLine("Right-click for settings", 0.7, 0.7, 0.7)
-    if not db.locked then GameTooltip:AddLine("Drag to move", 0.7, 0.7, 0.7) end
-    GameTooltip:Show()
+    Tip:SetOwner(self, "ANCHOR_TOP")
+    Tip:AddLine("LastCast")
+    Tip:AddLine("Right-click for settings", T.muted)
+    if not db.locked then Tip:AddLine("Drag to move", T.muted) end
+    Tip:Show()
 end)
-frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+frame:SetScript("OnLeave", function() Tip:Hide() end)
 
 ---------------------------------------------------------------------------
 -- On / off / auto
@@ -1464,7 +1610,7 @@ local function GetOptIcon(i)
         g.tex:SetTexture(self.tex:GetTexture())
         g:Show()
         self:SetAlpha(0.3)
-        GameTooltip:Hide()
+        Tip:Hide()
     end)
     b:SetScript("OnDragStop", function(self)
         self:SetAlpha(1)
@@ -1485,16 +1631,16 @@ local function GetOptIcon(i)
     b:SetScript("OnEnter", function(self)
         self:SetBackdropBorderColor(C(T.accent))
         if dragFromIndex then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(self.spellName)
-        if not self.known then GameTooltip:AddLine("Not learned yet - hidden from the row", 1, 0.5, 0.5) end
-        GameTooltip:AddLine("Drag to change the order", 0.7, 0.7, 0.7)
-        GameTooltip:AddLine("Right-click to remove", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
+        Tip:SetOwner(self, "ANCHOR_TOP")
+        Tip:AddLine(self.spellName)
+        if not self.known then Tip:AddLine("Not learned yet - hidden from the row", T.bad) end
+        Tip:AddLine("Drag to change the order", T.muted)
+        Tip:AddLine("Right-click to remove", T.muted)
+        Tip:Show()
     end)
     b:SetScript("OnLeave", function(self)
         self:SetBackdropBorderColor(C(T.border))
-        GameTooltip:Hide()
+        Tip:Hide()
     end)
     W.iconBtns[i] = b
     return b
@@ -1519,10 +1665,9 @@ local function BuildOptions()
 
     -- Header: icon, name, subtitle, close
     local logo = opt:CreateTexture(nil, "ARTWORK")
-    logo:SetSize(18, 18)
-    logo:SetPoint("TOPLEFT", PAD, -12)
-    logo:SetTexture("Interface\\Icons\\Spell_Holy_FlashHeal")
-    logo:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    logo:SetSize(24, 24)
+    logo:SetPoint("TOPLEFT", PAD - 2, -9)
+    logo:SetTexture(LOGO)
 
     local title = Text(opt, 14, T.text, "bold")
     title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
@@ -1530,6 +1675,11 @@ local function BuildOptions()
     local sub = Text(opt, 10, T.muted)
     sub:SetPoint("LEFT", title, "RIGHT", 8, -1)
     sub:SetText("Litany of Light helper")
+    if VERSION ~= "" then
+        local ver = Text(opt, 10, T.faint)
+        ver:SetPoint("LEFT", sub, "RIGHT", 8, 0)
+        ver:SetText("v" .. VERSION)
+    end
 
     local close = CreateFrame("Button", nil, opt)
     close:SetSize(22, 22)
@@ -1646,8 +1796,42 @@ local function BuildOptions()
     local resetSession = FlatButton(statsRow, "Reset streak", 92, 24, function() ResetStats(false) end)
     resetSession:SetPoint("RIGHT", resetAll, "LEFT", -6, 0)
 
-    -- settings page height: everything above + 16px bottom padding
-    W.settingsH = HEADER_H + 212 + (ICON_STEP + 10) + 8 + 24 + 18 + 10 + 6 + 24 + 16
+    -- Footer: links to the GitHub page and the issue tracker
+    local footLine = P:CreateTexture(nil, "BORDER")
+    footLine:SetColorTexture(C(T.border))
+    footLine:SetHeight(1)
+    footLine:SetPoint("TOPLEFT", statsRow, "BOTTOMLEFT", 0, -14)
+    footLine:SetPoint("TOPRIGHT", statsRow, "BOTTOMRIGHT", 0, -14)
+
+    local function FootLink(label, onClick, tip)
+        local b = CreateFrame("Button", nil, P)
+        b.label = Text(b, 11, T.muted, "medium")
+        b.label:SetPoint("LEFT")
+        b.label:SetText(label)
+        b:SetSize(b.label:GetStringWidth() + 2, 18)
+        b:SetScript("OnEnter", function(self)
+            self.label:SetTextColor(C(T.accentHi))
+            Tip:SetOwner(self, "ANCHOR_TOP")
+            Tip:AddLine(label)
+            Tip:AddLine(tip, T.muted)
+            Tip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.label:SetTextColor(C(T.muted))
+            Tip:Hide()
+        end)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    local issueLink = FootLink("Report an issue", function() ShowLink("Report an issue", ISSUES_URL) end,
+        "Found a bug or have an idea? Get the link to the issue tracker.")
+    issueLink:SetPoint("TOPRIGHT", footLine, "BOTTOMRIGHT", 0, -9)
+    local repoLink = FootLink("GitHub", function() ShowLink("LastCast on GitHub", REPO_URL) end,
+        "Get the link to the LastCast page: downloads, updates and source.")
+    repoLink:SetPoint("RIGHT", issueLink, "LEFT", -16, 0)
+
+    -- settings page height: everything above + footer + 12px bottom padding
+    W.settingsH = HEADER_H + 212 + (ICON_STEP + 10) + 8 + 24 + 18 + 10 + 6 + 24 + 14 + 1 + 9 + 18 + 12
 
     ------------------------------------------------------------ Achievements
     local A = pages.ach
@@ -1716,27 +1900,27 @@ local function BuildOptions()
             local a = self.ach
             if not a then return end
             local when = cdb.ach[a.id]
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            Tip:SetOwner(self, "ANCHOR_RIGHT")
             if a.secret and not when then
-                GameTooltip:AddLine("Secret achievement")
-                GameTooltip:AddLine("Keep healing to discover it.", 1, 1, 1, true)
+                Tip:AddLine("Secret achievement")
+                Tip:AddLine("Keep healing to discover it.", T.muted, nil, nil, true)
             else
-                GameTooltip:AddLine(a.name)
-                GameTooltip:AddLine(a.desc, 1, 1, 1, true)
+                Tip:AddLine(a.name)
+                Tip:AddLine(a.desc, T.muted, nil, nil, true)
             end
-            GameTooltip:AddLine(a.pts .. " points", 1, 0.82, 0)
+            Tip:AddLine(a.pts .. " points", T.gold)
             if when then
-                GameTooltip:AddLine("Unlocked " .. date("%d %b %Y", when), 0.2, 1, 0.2)
+                Tip:AddLine("Unlocked " .. date("%d %b %Y", when), T.good)
             elseif a.progress and not a.secret then
                 local cur, goal = a.progress(cdb)
-                GameTooltip:AddLine(string.format("Progress: %d / %d", math.min(cur, goal), goal), 0.7, 0.7, 0.7)
+                Tip:AddLine(string.format("Progress: %d / %d", math.min(cur, goal), goal), T.muted)
             end
-            GameTooltip:Show()
+            Tip:Show()
         end)
         row:SetScript("OnLeave", function(self)
             self:SetBackdropColor(C(T.surface))
             self:SetBackdropBorderColor(C(T.surface))
-            GameTooltip:Hide()
+            Tip:Hide()
         end)
         W.achRows[i] = row
     end
@@ -1869,7 +2053,7 @@ local function SetupMinimap()
     local launcher = LDB:NewDataObject("LastCast", {
         type = "launcher",
         text = "LastCast",
-        icon = "Interface\\Icons\\Spell_Holy_FlashHeal",
+        icon = LOGO,
         OnClick = function(_, button)
             if button == "RightButton" then
                 SetLocked(not db.locked)
@@ -1880,14 +2064,17 @@ local function SetupMinimap()
                 OpenOptions()
             end
         end,
-        OnTooltipShow = function(tt)
-            tt:AddLine("LastCast")
-            tt:AddLine(TalentText(), 1, 1, 1)
-            tt:AddLine(string.format("Streak %d (best %d)", streak, cdb.best), 1, 1, 1)
-            tt:AddLine("Left-click: settings", 0.7, 0.7, 0.7)
-            tt:AddLine("Shift + left-click: achievements", 0.7, 0.7, 0.7)
-            tt:AddLine("Right-click: lock / unlock frame", 0.7, 0.7, 0.7)
+        OnEnter = function(self)
+            Tip:SetOwner(self, "ANCHOR_SMART")
+            Tip:AddLine("LastCast")
+            Tip:AddLine(TalentText())
+            Tip:AddLine(string.format("Streak %d  ·  best %d", streak, cdb.best))
+            Tip:AddLine("Left-click: settings", T.muted)
+            Tip:AddLine("Shift + left-click: achievements", T.muted)
+            Tip:AddLine("Right-click: lock / unlock frame", T.muted)
+            Tip:Show()
         end,
+        OnLeave = function() Tip:Hide() end,
     })
     LDBIcon:Register("LastCast", launcher, db.minimap)
 end
@@ -2105,6 +2292,7 @@ local HELP = {
     "|cffffffff/lastcast achievements|r - open the achievements tab",
     "|cffffffff/lastcast lock / unlock|r - lock or move the frame",
     "|cffffffff/lastcast status|r - current settings and talent detection",
+    "|cffffffff/lastcast issue|r - link to report a bug or idea (|cffffffff/lastcast github|r for the project page)",
     "|cffffffff/lastcast reset|r - reset streak (|cffffffffreset all|r asks: progress & achievements, or everything)",
     "|cffffffff/lastcast list / add <spell> / remove <spell>|r - tracked heals",
 }
@@ -2165,6 +2353,8 @@ SlashCmdList["LASTCAST"] = function(msg)
     elseif cmd == "popups" and (argLower == "on" or argLower == "off") then
         SetToasts(argLower == "on")
         Print("achievement pop-ups " .. OnOff(db.toasts))
+    elseif cmd == "issue" or cmd == "bug" or cmd == "github" then
+        if cmd == "github" then ShowLink("LastCast on GitHub", REPO_URL) else ShowLink("Report an issue", ISSUES_URL) end
     elseif cmd == "achievements" or cmd == "ach" then
         OpenOptions("ach")
     elseif cmd == "minimap" and (argLower == "on" or argLower == "off") then

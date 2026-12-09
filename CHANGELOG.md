@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+- Tooltips now use the same flat, dark style and Inter font as the rest of
+  LastCast, including the minimap button tooltip.
+- New "GitHub" and "Report an issue" links at the bottom of the settings window.
+  They open a small box with the link ready to copy (Ctrl+C).
+- New command: `/lastcast issue` (or `/lastcast github`).
+- The settings window header shows the installed version.
+- New LastCast logo in the settings window, on the minimap button and in the
+  AddOns list.
+
 ## 1.0.1
 
 - The frame is a little wider, so the line under the spell name no longer gets
