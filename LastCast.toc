@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: LastCast
+## Notes: Shows your last heal so you can alternate heals and get the most out of Litany of Light.
+## Version: 1.0.0
+## Author: Shadowtje1990
+## Category: Healing
+## X-License: MIT
+## X-Website: https://github.com/Shadowtje1990/LastCast
+## IconTexture: Interface\Icons\Spell_Holy_FlashHeal
+## SavedVariables: LastCastDB
+## SavedVariablesPerCharacter: LastCastCharDB
+
+Libs\LibStub.lua
+Libs\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0.lua
+
+LastCast.lua
